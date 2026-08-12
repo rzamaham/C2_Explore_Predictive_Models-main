@@ -1,0 +1,513 @@
+---
+title: "Report"
+subtitle: "Exploration of predictive models"
+author: "Mahammadali Rzayev, Emre Deveci, Mulachew Masebo, Ivankova Anastasiia"
+format:   
+  html:                     
+    margin-left: initial
+    margin-right: initial
+    standalone: true      
+    embed-resources: true  
+    code-fold: true         
+    column-body-outset: true
+---
+
+## Table of Contents
+
+-   [Introduction](#introduction)
+-   [Data Overview](#data-overview)
+-   [Data Exploration](#data-exploration)
+-   [Data Preprocessing](#data-preprocessing)
+-   [Data Analysis](#data-analysis)
+-   [Results and Conclusions](#results-and-conclusions)
+-   [Discussion](#disc)
+-   [Litereature References](#lit)
+
+## Introduction {#introduction}
+
+In the realm of real estate and property management, precise predictive models play a crucial role in decision-making processes. Exploring diverse datasets, these models provide insights into important aspects such as rental prices, property values, and market trends. The essence of this project lies in exploring and analyzing predictive models using an rich dataset containing key variables such as living area size, rent (base and total), location details (street, house number, ZIP code, state), energy types, and others.
+
+> The data was collected from the German real estate platform Immoscout24, very large dataset of its kind in Germany. While Immoscout24 offers listings for both rental properties and homes for sale, the dataset in question comprises only rental property listings. The dataset gives information about offers from the dates *2018-09-22*, *2019-05-10*, and *2019-10-08*
+>
+> https://www.kaggle.com/datasets/corrieaar/apartment-rental-offers-in-germany
+
+The objective of this report is to conduct a detailed analysis of the dataset, preprocess it, and apply various predictive models to derive meaningful insights regarding housing prices. By employing models such as `Decision Tree`, `Random Forests`, `Support Vector Regression`, and `Catboost`, our aim is not only to predict target variables but also to uncover patterns, correlations, and factors influencing rental prices and property values
+
+The main questions we will focus on during the data exploration and analysis:
+
+* **Can predictive models accurately forecast the rent price of a property based on its features?** (Yes)
+Additionally, can these models predict the selling price of residential properties based on their characteristics?
+* Which features are important or can be taken into consideration to predict rental prices of a house in Germany?
+* What strategies should be employed to address missing data within our datasets effectively?
+* When comparing predictive models, which ones demonstrate superior performance?
+* Which metrics we can use to compare these models and why?
+* Following data scaling analysis, how do different models compare in terms of their predictive accuracy and efficiency?
+* **How can we enhance the interpretability of black box models when analyzing real estate data, particularly focusing on rental costs and related parameters?**
+
+## Data Overview {#data-overview}
+
+Import of all libraries and methods we need for our analysis:
+
+```{python}
+import pip
+import pandas as pd
+import numpy as np
+import seaborn as sns
+import matplotlib.pyplot as plt
+```
+
+Firstly import data from CSV file and show it to overview
+
+```{python}
+df = pd.read_csv("/Users/emredeveci/Desktop/C2_Explore_Predictive_Models/immo_data.csv")
+df.head(5)
+```
+
+Than display information about the dimensions of the DataFrame, indicating how many rows and columns it has with `.shape`. This is useful for quickly understanding the volume of data we are dealing with
+
+```{python}
+df.shape
+```
+
+We obtaining general information about the DataFrame, including data types in each column, the count of non-missing values, and the total number of records using `.info()`. This is useful for gaining an overview of the data types and completeness of the dataset
+
+```{python}
+df.info()
+```
+
+For a more detailed and clear analysis of missing data and making decisions on how to handle them `.isnull().sum()` prints the total count of missing values for each column in the DataFrame
+
+#### Dataset Summary
+
+- **Total Entries**: 268,850
+- **Total Columns**: 49
+
+#### Data Types:
+- **Boolean (4 columns)**:
+  - newlyConst, balcony, hasKitchen, cellar, lift, garden
+
+- **Integer (7 columns)**:
+  - picturecount, scoutId, baseRentRange, noRoomsRange, geo_plz, noRooms, livingSpaceRange
+
+- **Float (18 columns)**:
+  - serviceCharge, telekomHybridUploadSpeed, pricetrend, telekomUploadSpeed, totalRent, yearConstructed, noParkSpaces, yearConstructedRange, baseRent, thermalChar, floor, numberOfFloors, heatingCosts, lastRefurbish, electricityBasePrice, electricityKwhPrice, livingSpace
+
+- **Object (19 columns)**:
+  - regio1, heatingType, telekomTvOffer, firingTypes, geo_bln, houseNumber, geo_krs, condition, interiorQual, petsAllowed, street, streetPlain, typeOfFlat, regio2, regio3, description, facilities, energyEfficiencyClass, date
+
+#### Missing Values:
+- **Many columns have missing values (NaN) including**:
+  - serviceCharge, heatingType, telekomTvOffer, telekomHybridUploadSpeed, pricetrend, telekomUploadSpeed, totalRent, yearConstructed, noParkSpaces, firingTypes, condition, interiorQual, petsAllowed, houseNumber, streetPlain, floor, numberOfFloors, thermalChar, facilities, heatingCosts, energyEfficiencyClass, lastRefurbish, electricityBasePrice, electricityKwhPrice
+
+```{python}
+# Check for missing values
+print("Missing Values:\n", df.isnull().sum())
+```
+
+We see a lot of missing data and part of the proecesss is going to be deal with them to make a precise analysis on our models
+
+The provided DataFrame contains 268,850 entries and 49 columns
+
+To check out for missing values, several columns exhibit substantial null values, such as **telekomHybridUploadSpeed** with 223,830 missing entries,
+
+**heatingCosts** with 183,332 missing entries, and
+
+**energyEfficiencyClass** with 191,063 missing entries
+
+Important features like **totalRent, yearConstructed, and hasKitchen** also have notable amounts of missing data. Careful consideration and handling of these missing values will be crucial for any data analysis or modeling tasks to make sure they are reliable results
+## Data Exploration
+# Visualizing Distributions
+
+
+
+```{python}
+
+# List of numeric columns (modify as needed)
+numeric_cols = df.select_dtypes(include=['float64', 'int64']).columns
+
+# Select only numeric columns
+numeric_df = df[numeric_cols]
+
+
+```
+
+
+
+```{python}
+correlation_matrix = numeric_df.corr()
+correlation_matrix.style.background_gradient(cmap='coolwarm')
+
+```
+
+```{python}
+```
+### Feature Selection
+
+```{python}
+# Let's drop the location data because plz and coordinates are used
+# Data with a lot of NaN need to be dropped
+
+
+cols_to_keep = ["regio1", "regio2", "geo_plz", "heatingType", "newlyConst", "balcony",
+                "yearConstructedRange", "cellar", "livingSpace", "condition", "typeOfFlat",
+                "noRooms", "garden","totalRent"]
+filtered_data = df[cols_to_keep]
+filtered_data.head()
+```
+
+```{python}
+filtered_data.totalRent.dropna().sort_values().plot.density()
+```
+
+```{python}
+filtered_data.totalRent.dropna().sort_values()[:-10000].plot.density()
+```
+
+This code line is filtering out missing values in 'totalRent', sorting the values, removing the top 10,000 highest values (to focus on the more common rents), and then plotting the density of these values to visualize the distribution of rental prices in the dataset
+
+```{python}
+filtered_data.totalRent.where(filtered_data.totalRent > 20000).count()
+```
+
+```{python}
+filtered_data.count()
+```
+
+```{python}
+filtered_data = filtered_data.where(filtered_data.totalRent < 10000)
+```
+
+This operation is useful to filter outliers or values that are extremely high in the 'totalRent' column, ensuring that the analysis focuses on rental prices below 10,000 EURO
+
+
+## Data Preprocessing {#data-preprocessing}
+
+```{python}
+#filtered_data.drop(columns=['yearConstructed'], inplace=True)
+
+# print(df['yearConstructedRange'].unique())
+# print(df['yearConstructedRange'].value_counts())
+
+# Calculate the distribution of existing values
+value_counts = filtered_data['yearConstructedRange'].value_counts(normalize=True)
+
+# Count the number of missing values
+missing_count = filtered_data['yearConstructedRange'].isnull().sum()
+
+# Replace missing values with existing values based on the distribution
+missing_values = np.random.choice(value_counts.index, size=missing_count, p=value_counts.values)
+
+# Get the indices of missing values
+missing_indices = filtered_data[filtered_data['yearConstructedRange'].isnull()].index
+
+# Replace missing values with sampled values
+filtered_data.loc[missing_indices, 'yearConstructedRange'] = missing_values
+
+print(filtered_data['yearConstructedRange'].unique())
+print(filtered_data['yearConstructedRange'].value_counts())
+
+```
+```{python}
+from sklearn.preprocessing import LabelEncoder
+```
+
+LabelEncoder is used for target variable in models or when dealing with categorical data like here
+
+### Transforming Zip Code to Coordinates
+
+```{python}
+# plz to coordinate
+geo_data = pd.read_csv("/Users/emredeveci/Desktop/C2_Explore_Predictive_Models/PLZ.csv", sep=";", header=None) #https://launix.de/launix/launix-gibt-plz-datenbank-frei/
+geo_data.columns = ["zip", "city", "lon", "lat"]
+geo_data.head()
+```
+
+To transform the Zip codes we use plz.csv data from this website: https://launix.de/launix/launix-gibt-plz-datenbank-frei/
+
+```{python}
+enriched_data = pd.merge(filtered_data, geo_data[["zip", "lon", "lat"]], left_on="geo_plz", right_on="zip",how="left")
+```
+
+Now we enriched the data with longtitude and lattitude
+
+```{python}
+#We are removing 1063 Columns have invalid zip-codes (e.g., `22719`) -> dropped
+enriched_data = enriched_data.drop(enriched_data[enriched_data.lon.isnull() == True].index)
+enriched_data = enriched_data.drop(columns=["geo_plz","regio1","regio2", "zip"]).reset_index(drop=True)
+
+enriched_data
+```
+
+```{python}
+# drop rows with NULL Values
+enriched_data = enriched_data.drop(enriched_data[enriched_data.heatingType.isnull() == True].index).reset_index(drop=True)
+enriched_data = enriched_data.drop(enriched_data[enriched_data.condition.isnull() == True].index).reset_index(drop=True)
+enriched_data = enriched_data.drop(enriched_data[enriched_data.typeOfFlat.isnull() == True].index).reset_index(drop=True)
+```
+
+```{python}
+# label encode categorical features
+le = LabelEncoder()
+le.fit(enriched_data.heatingType.unique()) #fitting to heatingType -> raises error because of nan
+enriched_data.heatingType = le.transform(enriched_data.heatingType)
+le.fit(enriched_data.condition.unique()) #fitting to condition -> raises error because of nan
+enriched_data.condition = le.transform(enriched_data.condition)
+le.fit(enriched_data.typeOfFlat.unique()) #fitting to type of flat -> raises error because of nan
+enriched_data.typeOfFlat = le.transform(enriched_data.typeOfFlat)
+```
+
+```{python}
+enriched_data.iloc[[1],[10]].values[0]
+```
+
+This code retrieves the value located at the intersection of the second row and eleventh column in the 'enriched_data' DataFrame. This is useful for extracting specific data points from the DataFrame for further analysis or manipulation
+
+The result array([1300.]) shows us that the value at the intersection of the second row and eleventh column in the **'enriched_data'**
+
+```{python}
+enriched_data
+```
+
+Now we dont have to deal with NaN and we are ready to go
+
+```{python}
+enriched_data.info()
+```
+
+We think we have enough data and there's a correlation between 'yearConstructed' and other columns, you can use machine learning models to predict the missing values based on other features
+
+```{python}
+import numpy as np
+from sklearn.model_selection import train_test_split
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_squared_error
+```
+
+```{python}
+enriched_data = enriched_data.drop(enriched_data[enriched_data.totalRent.isna() == True].index).reset_index(drop=True) #drop na totalrent (targetvar)
+```
+```{python}
+
+# Check for missing values using isnull() method
+missing_values = enriched_data.isnull().sum()
+print("Missing values in each column:")
+print(missing_values)
+```
+```{python}
+enriched_data.info()
+```
+
+```{python}
+# Separate features (X) and target (y)
+X = enriched_data.drop(columns=["totalRent"])
+y = enriched_data["totalRent"]
+
+# Split the data into training and testing sets
+X_train, X_test, y_train, y_test = train_test_split(X, y, random_state=22)
+```
+
+
+## Data Analysis {#data-analysis}
+
+### Random Forest
+
+```{python}
+RandFor = RandomForestRegressor(random_state=22)
+
+RandFor.fit(X_train, y_train)
+```
+
+```{python}
+y_pred_rand = RandFor.predict(X_test)
+```
+
+```{python}
+rmse = mean_squared_error(y_test, y_pred_rand, squared=False)
+# square=false so its RMSE and not MSE
+print(rmse)
+```
+
+### Linear Regression
+
+```{python}
+linReg = LinearRegression()
+
+linReg.fit(X_train, y_train)
+```
+
+```{python}
+# Make predictions on the test data
+
+y_pred_lin = linReg.predict(X_test)
+```
+
+```{python}
+rmse = mean_squared_error(y_test, y_pred_lin, squared=False)
+print(rmse)
+```
+
+### Catboost Modeling
+
+```{python}
+import catboost as catboost
+from catboost import CatBoostRegressor
+from sklearn.model_selection import train_test_split
+```
+
+```{python}
+catboost_model = CatBoostRegressor(iterations=1000, depth=6, learning_rate=0.1, loss_function='RMSE', random_state=22)
+catboost_model.fit(X_train, y_train, eval_set=(X_test, y_test), early_stopping_rounds=50, verbose=100)
+```
+
+```{python}
+y_pred_cat = catboost_model.predict(X_test)
+```
+
+```{python}
+rmse = mean_squared_error(y_test, y_pred_cat, squared=False)
+# square=false so its RMSE and not MSE
+print(rmse)
+```
+
+### Support Vector Regression
+
+```{python}
+from sklearn.svm import LinearSVR
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import mean_squared_error
+
+# Scale the features
+scaler = StandardScaler()
+X_train_scaled = scaler.fit_transform(X_train)
+X_test_scaled = scaler.transform(X_test)
+
+# Create and train the LinearSVR model
+linear_svr_model = LinearSVR(epsilon=0.1)
+linear_svr_model.fit(X_train_scaled, y_train)
+
+# Make predictions
+y_pred_linear_svr = linear_svr_model.predict(X_test_scaled)
+
+# Calculate RMSE
+rmse_linear_svr = mean_squared_error(y_test, y_pred_linear_svr, squared=False)
+print(rmse_linear_svr)
+```
+
+### Forecasting
+
+```{python}
+enriched_data.head()
+```
+
+```{python}
+# Provided data (without the 'totalRent' column)
+new_data = pd.DataFrame({
+    'heatingType': [0, 4, 9, 8, 8],
+    'newlyConst': [False, True, False, False, False],
+    'balcony': [False, True, True, False, False],
+    'yearConstructedRange': [4, 7, 9, 1, 3],
+    'cellar': [True, True, False, True, False],
+    'livingSpace': [86.00, 83.80, 84.97, 53.00, 100.00],
+    'condition': [9, 0, 7, 9, 3],
+    'typeOfFlat': [1, 0, 0, 8, 1],
+    'noRooms': [4.0, 3.0, 3.0, 2.0, 4.0],
+    'garden': [True, False, False, False, True],
+    'lon': [7.527331, 13.743967, 8.840523, 7.886323, 8.040649],
+    'lat': [51.487658, 51.066745, 53.098990, 48.070419, 49.245957]
+})
+```
+
+```{python}
+# Real rental prices for the provided data
+real_prices = [840.0, 1300.0, 903.0, 690.0, 920.0]
+
+# Make predictions
+predicted_rent_prices = RandFor.predict(new_data)
+
+# Add the predicted prices to the new_data DataFrame
+new_data['predicted_rent_price'] = predicted_rent_prices
+new_data['real_rent_price'] = real_prices
+
+# Print the new_data DataFrame with predicted rental prices
+print(new_data[['predicted_rent_price', 'real_rent_price']])
+```
+
+## Comparison of Models
+
+*   Lower RMSE: Indicates a better fit between the model's predictions and the actual values. A lower RMSE means that the model's predictions are closer to the observed values in the dataset.
+*   Higher RMSE: Indicates a worse fit between the model's predictions and the actual values. A higher RMSE means that the model's predictions are further away from the observed values in the dataset.
+
+Runtime?
+
+```{python}
+from sklearn.metrics import accuracy_score, precision_score, f1_score, roc_auc_score, recall_score
+from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
+```
+
+```{python}
+# Assuming y_test and y_pred_rand are available
+
+mse_rand = mean_squared_error(y_test, y_pred_rand)
+mae_rand = mean_absolute_error(y_test, y_pred_rand)
+r2_rand = r2_score(y_test, y_pred_rand)
+
+# Create a DataFrame of results for RandomForestRegressor
+results_rand = pd.DataFrame(
+    {'Mean Squared Error': [mse_rand],
+     'Mean Absolute Error': [mae_rand],
+     'R^2 Score': [r2_rand]},
+     index=['Random Forest']
+)
+
+# Print the results for RandomForestRegressor
+print(results_rand)
+```
+
+```{python}
+mse_lin = mean_squared_error(y_test, y_pred_lin)
+mae_lin = mean_absolute_error(y_test, y_pred_lin)
+r2_lin = r2_score(y_test, y_pred_lin)
+
+# Create a DataFrame of results for LinearRegression
+results_lin = pd.DataFrame(
+    {'Mean Squared Error': [mse_lin],
+     'Mean Absolute Error': [mae_lin],
+     'R^2 Score': [r2_lin]},
+     index=['Linear Regression']
+)
+
+# Print the results for LinearRegression
+print(results_lin)
+```
+
+```{python}
+# Assuming y_test and y_pred_cat are available
+
+mse_cat = mean_squared_error(y_test, y_pred_cat)
+mae_cat = mean_absolute_error(y_test, y_pred_cat)
+r2_cat = r2_score(y_test, y_pred_cat)
+
+# Create a DataFrame of results for CatBoostRegressor
+results_cat = pd.DataFrame(
+    {'Mean Squared Error': [mse_cat],
+     'Mean Absolute Error': [mae_cat],
+     'R^2 Score': [r2_cat]},
+     index=['CatBoost']
+)
+
+# Print the results for CatBoostRegressor
+print(results_cat)
+
+```
+
+
+## Results and Conclusion {#results-and-conclusions}
+
+## References {#lit}
+
+```
+# https://www.kaggle.com/code/bennerlukas/german-rental-prices/notebook
+```
+

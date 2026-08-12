@@ -1,0 +1,471 @@
+---
+title: "Report"
+subtitle: "Exploration of predictive models"
+author: "Mahammadali Rzayev, Emre Deveci, Mulachew Masebo, Ivankova Anastasiia"
+format:   
+  html:                     
+    margin-left: initial
+    margin-right: initial
+    standalone: true      
+    embed-resources: true  
+    code-fold: true         
+    column-body-outset: true
+---
+
+## Table of Contents
+
+-   [Introduction](#introduction)
+-   [Data Overview](#data-overview)
+-   [Data Exploration](#data-exploration)
+-   [Data Preprocessing](#data-preprocessing)
+-   [Data Analysis](#data-analysis)
+-   [Results and Conclusions](#results-and-conclusions)
+
+## Introduction {#introduction}
+
+## Data Overview {#data-overview}
+
+Import of all libraries and methods we need for our analysis:
+
+```{python}
+import pandas as pd
+import numpy as np
+import seaborn as sns
+import matplotlib.pyplot as plt
+```
+
+Firstly import data from CSV file and show it to overview
+
+```{python}
+df = pd.read_csv("immo_data.csv")
+df.head(5)
+```
+
+Than display information about the dimensions of the DataFrame, indicating how many rows and columns it has with `.shape`. This is useful for quickly understanding the volume of data we are dealing with
+
+```{python}
+df.shape
+```
+
+We obtaining general information about the DataFrame, including data types in each column, the count of non-missing values, and the total number of records using `.info()`. This is useful for gaining an overview of the data types and completeness of the dataset
+
+```{python}
+df.info()
+```
+
+For a more detailed and clear analysis of missing data and making decisions on how to handle them `.isnull().sum()` prints the total count of missing values for each column in the DataFrame
+
+```{python}
+print(df.isnull().sum())
+```
+
+## Data Exploration {#data-exploration}
+
+In order to conduct further data analysis we remove columns in the dataframe 
+
+heatingCost contains 68% missing variables which is too much. We can get rid of this feature due to unnecesity. As alternative to thermalChar feature is energyEfficiencyClass, we can also drop thermalChar. electricityBasePrice and electricityKwhPrice  both contain 83% of missing data. Thus, it is better to drop them.
+```{python}
+# List of columns to remove
+columns_to_remove = ['thermalChar', 'heatingCosts', 'electricityBasePrice', 'electricityKwhPrice']
+
+# Remove the specified columns from the DataFrame
+df.drop(columns=columns_to_remove, inplace=True)
+```
+
+## Data Preprocessing {#data-preprocessing}
+```{python}
+
+features = df.columns
+feature_desctiption = [
+    "State",
+    "aucilliary costs such as electricty or internet in €",
+    "Type of heating",
+    "Is payed TV included if so which offer",
+    "how fast is the hybrid inter upload speed",
+    "is the building newly constructed",
+    "does the object have a balcony",
+    "how many pictures were uploaded to the listing",
+    "price trend as calculated by Immoscout",
+    "how fast is the internet upload speed",
+    "total rent (usually a sum of base rent, service charge and heating cost)",
+    "construction year",
+    "immoscout Id",
+    "number of parking spaces",
+    "main energy sources, separated by colon",
+    "has a kitchen",
+    "bundesland (state), same as regio1",
+    "has a cellar",
+    "binned construction year, 1 to 9",
+    "base rent without electricity and heating",
+    "house number",
+    "living space in sqm",
+    "district, above ZIP code",
+    "condition of the flat",
+    "interior quality",
+    "are pets allowed, can be yes, no or negotiable",
+    "street name",
+    "street name (plain, different formating)",
+    "is elevator available",
+    "binned base rent, 1 to 9",
+    "type of flat",
+    "ZIP code",
+    "number of rooms",
+    "energy need in kWh/(m^2a), defines the energy efficiency class",
+    "which floor is the flat on",
+    "number of floors in the building",
+    "binned number of rooms, 1 to 5",
+    "has a garden",
+    "binned living space, 1 to 7",
+    "District or Kreis, same as geo krs",
+    "City/town",
+    "free text description of the object",
+    "free text description about available facilities",
+    "monthly heating costs in €",
+    "energy efficiency class (based on binned thermalChar, deprecated since Feb 2020)",
+    "year of last renovation",
+    "monthly base price for electricity in € (deprecated since Feb 2020)",
+    "electricity price per kwh (deprecated since Feb 2020)",
+    "time of scraping"
+]
+
+n_unique = []
+n_missing = []
+
+for col in df.columns:
+    uniques_values = df[col].nunique()
+    n_unique.append(uniques_values)
+    missing_values = df[col].isnull().sum()
+    n_missing.append(missing_values)
+
+
+feature_df = pd.DataFrame(zip(features, feature_desctiption), columns=["Feature", "Feature Description"])
+feature_df["n of unique"] = n_unique
+feature_df["n of missing"] = n_missing
+
+
+feature_df = feature_df.sort_values(by="n of missing")
+feature_df
+```
+
+```{python}
+import missingno as msno
+
+msno.heatmap(df, figsize=(10,8), fontsize=10)
+```
+
+```{python}
+msno.dendrogram(df, figsize=(12,8), fontsize=8)
+```
+
+```{python}
+def find_same_na_indices(main_feature, other_feature):
+    na_count = (main_feature.isna() & other_feature.isna()).sum()
+    return na_count
+
+def na_statistics(df, main_feature, other_feature):
+    print(f"Unique values of {main_feature}: ", df[main_feature].unique())
+    print(f"Unique values of {other_feature}: ", df[other_feature].unique())
+
+    coinciding_indices = find_same_na_indices(df[main_feature], df[other_feature])
+    print(f"Missing values of {main_feature}", df[main_feature].isna().sum())
+    print(f"Missing values of {other_feature}", df[other_feature].isna().sum())
+    print("The number of common missing values: ", coinciding_indices)
+    print(f"Missing values unique to {main_feature}: ", df[main_feature].isna().sum() - coinciding_indices)
+    print(f"Missing values unique to {other_feature}: ", df[other_feature].isna().sum() - coinciding_indices)
+
+    # Assuming 'df' is your DataFrame containing the desired columns
+    df = df[[main_feature, other_feature]]
+
+    # Create a matrix of missing values
+    missing_matrix = df.isnull()
+
+    # Plotting the missing value matrix
+    plt.figure(figsize=(8, 6))
+    sns.heatmap(missing_matrix, cmap='binary', cbar=False)
+    plt.title('Missing Value Matrix')
+    plt.xlabel('Features')
+    plt.ylabel('Rows')
+    plt.show()
+
+```
+From dendogram we see the correlation of telekomTvOffer and telekomUploadSpeed. We can use one-hot encoding for telekomTvOffer and mean imputation for telekomUploadSpeed.
+
+Despite the fact that pricetrend has the lowest missing values it has correlation only with telekomUploadSpeed. Consequently, we start handling missing data from pricetrend. We decided to apply mean imputation:
+```{python}
+na_statistics(df, 'pricetrend', 'telekomUploadSpeed')
+
+mean_value = df['pricetrend'].mean()
+mean_value_rounded = round(mean_value)  # Round the mean value
+df['pricetrend'].fillna(mean_value_rounded, inplace=True)
+```
+```{python}
+na_statistics(df, 'telekomTvOffer', 'telekomUploadSpeed')
+
+mean_value = df['telekomUploadSpeed'].mean()
+mean_value_rounded = round(mean_value)  # Round the mean value
+df['telekomUploadSpeed'].fillna(mean_value_rounded, inplace=True)
+#df['telekomUploadSpeed'].unique()
+```
+We noticed that lastRefurbish includes numbers above 2019 which is impossible and na consists of 70% of data. Consequently, we must remove this feature from our concern. We also checked the number of those cases:
+```{python}
+above_2019_count = (df['lastRefurbish'] > 2019).sum()
+print("Number of cases where 'lastRefurbish' is above 2019:", above_2019_count)
+
+df.drop(columns=['lastRefurbish'], inplace=True)
+```
+For noParkSpaces we noticed 65% of data consists na. From heatmap we see slight correlation with condition and interiorQual. As it doesn't make sense we may remove noParkSpaces feature or use mean imputation
+```{python}
+na_statistics(df, 'noParkSpaces', 'condition')
+
+```
+```{python}
+na_statistics(df, 'noParkSpaces', 'interiorQual')
+
+```
+```{python}
+df.drop(columns=['noParkSpaces'], inplace=True)
+```
+numberOfFloors contains not fully clean data, as there are few occurences of impossible values (above 56). Less than half of data has common nan values with floor feature. We decided to impute mean and fill nan variables with the result
+```{python}
+na_statistics(df, 'numberOfFloors', 'floor')
+
+def custom_mean(count, values):
+    # Ensure values is not empty to avoid division by zero
+    if count == 0:
+        return 0  # Or any other appropriate value for an empty list
+    
+    mean_top_5 = sum(values) / count  # Use 'count' instead of 'len(top_5_values)'
+    return mean_top_5
+
+```
+```{python}
+# Assuming 'df' is your DataFrame and 'numberOfFloors' is the column of interest
+top_5 = df['numberOfFloors'].value_counts().head(5)
+top_5_values = [3.0, 4.0, 2.0, 5.0, 1.0]     
+
+# Calculate the mean of these top 5 values using the custom mean function
+mean_top_5 = custom_mean(len(top_5), top_5_values)
+#print(mean_top_5)
+df['numberOfFloors'].fillna(mean_top_5, inplace=True)
+
+```
+As houseNumber is not necessary feature in this project, we may easily remove it. streetPlain will be one-hot-encoded in the future
+```{python}
+na_statistics(df, 'houseNumber', 'streetPlain')
+
+df.drop(columns=['houseNumber'], inplace=True)
+```
+We noticed streetPlain contains both numerical and characterical letters and there are a lot of unique values. We handled na values by replacing with "unknown" word:
+```{python}
+import re
+
+# Extract the first 5 values in 'streetPlain' column that contain numbers
+values_with_numbers = df[df['streetPlain'].str.contains(r'\d', na=False)]['streetPlain'].head(5)
+
+# Output the extracted values
+print("First 5 values in 'streetPlain' that contain numbers:")
+print(values_with_numbers)
+
+df['streetPlain'].fillna('unknown', inplace=True)
+
+```
+We can easily drop yearConstructed as there is the same simplified information in yearConstructedRange. We distribute missing values proportionally for yearConstructedRange, because dataset is large enough and the distribution of existing values is relatively stable. This can help preserve the integrity of the data.
+```{python}
+na_statistics(df, 'yearConstructedRange', 'yearConstructed')
+df.drop(columns=['yearConstructed'], inplace=True)
+
+# print(df['yearConstructedRange'].unique())
+# print(df['yearConstructedRange'].value_counts())
+
+# Calculate the distribution of existing values
+value_counts = df['yearConstructedRange'].value_counts(normalize=True)
+
+# Count the number of missing values
+missing_count = df['yearConstructedRange'].isnull().sum()
+
+# Replace missing values with existing values based on the distribution
+missing_values = np.random.choice(value_counts.index, size=missing_count, p=value_counts.values)
+df.loc[df['yearConstructedRange'].isnull(), 'yearConstructedRange'] = missing_values
+
+# print(df['yearConstructedRange'].unique())
+# print(df['yearConstructedRange'].value_counts())
+```
+```{python}
+na_statistics(df, 'floor', 'numberOfFloors')
+
+# print(df['floor'].unique())
+# print(df['floor'].value_counts())
+
+value_counts = df['floor'].value_counts(normalize=True)
+
+# Count the number of missing values
+missing_count = df['floor'].isnull().sum()
+
+# Replace missing values with existing values based on the distribution
+missing_values = np.random.choice(value_counts.index, size=missing_count, p=value_counts.values)
+df.loc[df['floor'].isnull(), 'floor'] = missing_values
+
+# print(df['floor'].unique())
+# print(df['floor'].value_counts())
+```
+```{python}
+na_statistics(df, 'serviceCharge', 'pricetrend')
+
+# Calculate the mean of non-null values in the 'totalRent' column
+mean_total_rent = int(df['serviceCharge'].mean())
+
+# Fill NaN values with the mean of the 'totalRent' column
+df['serviceCharge'].fillna(mean_total_rent, inplace=True)
+# na_statistics(df, 'serviceCharge', 'pricetrend')
+```
+```{python}
+na_statistics(df, 'totalRent', 'streetPlain')
+
+# Calculate the mean of non-null values in the 'totalRent' column
+mean_total_rent = int(df['totalRent'].mean())
+
+# Fill NaN values with the mean of the 'totalRent' column
+df['totalRent'].fillna(mean_total_rent, inplace=True)
+# na_statistics(df, 'totalRent', 'streetPlain')
+```
+
+```{python}
+data_df = pd.DataFrame(df)
+
+# Replace NaN with empty string
+data_df.fillna('', inplace=True)
+
+# Count the number of words in each entry
+data_df['facilities'] = data_df['facilities'].apply(lambda x: len(str(x).split()) if isinstance(x, str) else x)
+data_df['description'] = data_df['description'].apply(lambda x: len(str(x).split()) if isinstance(x, str) else x)
+
+df['facilities']=data_df['facilities']
+df['description']=data_df['description']
+
+# na_statistics(df, 'facilities', 'description')
+```
+telekomHybridUploadSpeed contains only 2 unique variables. This case gives us an opportunity to convert from numerical to categorical type of feature and replace NaN with 'unknown':
+```{python}
+nan_indices = df[df['telekomHybridUploadSpeed'].isna()].index
+
+# Replace NaN values in the 'telekomHybridUploadSpeed' column with 'unknown'
+df.loc[nan_indices, 'telekomHybridUploadSpeed'] = 'unknown'
+```
+Empty variables in categorical features: interiorQual, condition, telekomTvOffer,firingTypes,heatingType, petsAllowed, typeOfFlat were replaced with 'unknown' word in order to prepare for future one hot encoding:
+```{python}
+def replace_empty(feature):
+    return feature.replace('', 'unknown')
+
+df['interiorQual'] = replace_empty(df['interiorQual'])
+df['condition'] = replace_empty(df['condition'])
+df['telekomTvOffer'] = replace_empty(df['telekomTvOffer'])
+df['firingTypes'] = replace_empty(df['firingTypes'])
+df['heatingType'] = replace_empty(df['heatingType'])
+df['petsAllowed'] = replace_empty(df['petsAllowed'])
+df['typeOfFlat'] = replace_empty(df['typeOfFlat'])
+```
+```{python}
+# Check for missing values in the entire DataFrame
+missing_values = df.isna().any()
+
+# Display columns with missing values
+print("Columns with missing values:")
+print(missing_values[missing_values].index.tolist())
+```
+
+
+```{python}
+# Correlation between number of rooms and listing price
+data = pd.read_csv('immo_data.csv')
+plt.figure(figsize=(10, 6))
+sns.scatterplot(x='noRooms', y='pricetrend', data=data)
+plt.title('Correlation between Number of Rooms and Listing Price')
+plt.xlabel('Number of Rooms')
+plt.ylabel('Listing Price')
+plt.show()
+
+```
+
+```{python}
+# Group by region and visualize the correlation
+plt.figure(figsize=(12, 8))
+sns.scatterplot(x='noRooms', y='pricetrend', hue='regio1', data=data)
+plt.title('Correlation between Number of Rooms and Listing Price by Region')
+plt.xlabel('Number of Rooms')
+plt.ylabel('Listing Price')
+plt.legend(title='Region')
+plt.show()
+```
+
+
+```{python}
+# Group by region and visualize the correlation
+plt.figure(figsize=(10, 6))
+sns.scatterplot(x='noRooms', y='pricetrend', hue='regio2', data=data)
+plt.title('Correlation between Number of Rooms and Listing Price by Region')
+plt.xlabel('Number of Rooms')
+plt.ylabel('Listing Price')
+plt.legend(title='Region')
+plt.show()
+```
+
+
+```{python}
+# Group by region and visualize the correlation
+plt.figure(figsize=(10, 6))
+sns.scatterplot(x='noRooms', y='pricetrend', hue='regio3', data=data)
+plt.title('Correlation between Number of Rooms and Listing Price by Region')
+plt.xlabel('Number of Rooms')
+plt.ylabel('Listing Price')
+plt.legend(title='Region')
+plt.show()
+```
+
+```{python}
+# Correlation between date of announcement and price
+plt.figure(figsize=(10, 6))
+sns.scatterplot(x='date', y='pricetrend', data=data)
+plt.title('Date of Announcement vs. Price')
+plt.xlabel('Date')
+plt.ylabel('Price')
+plt.show()
+
+# Boxplot of housing price across different types of housing
+plt.figure(figsize=(10, 6))
+sns.boxplot(x='typeOfFlat', y='pricetrend', data=data)
+plt.title('Type of Housing vs. Price')
+plt.xlabel('Type of Housing')
+plt.ylabel('Price')
+plt.show()
+
+# Boxplot of housing price across different floors
+plt.figure(figsize=(10, 6))
+sns.boxplot(x='floor', y='pricetrend', data=data)
+plt.title('Floor vs. Price')
+plt.xlabel('Floor')
+plt.ylabel('Price')
+plt.show()
+```
+
+```{python}
+``{python}
+import statsmodels.api as sm
+# Define independent variables
+X = data[['date', 'typeOfFlat', 'floor']]
+
+# Add constant term
+X = sm.add_constant(X)
+
+# Define dependent variable
+y = data['pricetrend']
+
+# Fit the regression model
+model = sm.OLS(y, X).fit()
+
+# Print the summary of the regression model
+print(model.summary())
+```
+
+## Data Analysis {#data-analysis}
+
+## Results and Conclusion {#results-and-conclusions}

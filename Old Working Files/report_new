@@ -1,0 +1,28 @@
+---
+title: "Report"
+subtitle: "Exploration of predictive models"
+author: "Mahammadali Rzayev, Emre Deveci, Mulachew Masebo, Ivankova Anastasiia"
+format:   
+  html:                     
+    margin-left: initial
+    margin-right: initial
+    standalone: true      
+    embed-resources: true  
+    code-fold: true         
+    column-body-outset: true
+---
+
+## Table of Contents
+
+-   [Introduction](#introduction)
+-   [Data Overview](#data-overview)
+-   [Data Exploration](#data-exploration)
+-   [Data Preprocessing](#data-preprocessing)
+-   [Data Analysis](#data-analysis)
+-   [Results and Conclusions](#results-and-conclusions)
+
+## Introduction {#introduction}
+
+## Data Overview {#data-overview}
+
+Import of all libraries and methods we need for our analysis:
